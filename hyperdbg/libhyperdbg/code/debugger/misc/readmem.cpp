@@ -162,6 +162,14 @@ HyperDbgReadMemory(UINT64                              TargetAddress,
         }
 
         //
+        // Never copy more than what the caller asked for (the length comes from the debuggee)
+        //
+        if (*ReturnLength > Size)
+        {
+            *ReturnLength = Size;
+        }
+
+        //
         // Copy the buffer
         //
         memcpy(TargetBufferToStore,

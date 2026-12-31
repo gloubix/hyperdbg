@@ -34,6 +34,57 @@ extern DEBUGGER_SYNCRONIZATION_EVENTS_STATE
     g_KernelSyncronizationObjectsHandleTable[DEBUGGER_MAXIMUM_SYNCRONIZATION_KERNEL_DEBUGGER_OBJECTS];
 
 /**
+ * @brief Copy the payload of a response packet to the buffer of the waiting command
+ * @details The debuggee chooses which response it sends, so there might be no
+ * command waiting for it, and the requested size might be larger than a packet
+ *
+ * @param CallerAddress Buffer of the command that waits for the response (NULL if none)
+ * @param Payload Payload that starts right after the header in the receive buffer
+ * @param CallerSize Size of the caller's buffer
+ *
+ * @return BOOLEAN FALSE if no command is waiting for this response
+ */
+static BOOLEAN
+KdCopyResponseToCaller(PVOID CallerAddress, const VOID * Payload, UINT32 CallerSize)
+{
+    const UINT32 MaximumPayloadSize = (MaxSerialPacketSize) - sizeof(DEBUGGER_REMOTE_PACKET);
+
+    if (CallerAddress == NULL)
+    {
+        ShowMessages("err, ignoring a response from the debuggee that was not requested\n");
+        return FALSE;
+    }
+
+    memcpy(CallerAddress, Payload, CallerSize < MaximumPayloadSize ? CallerSize : MaximumPayloadSize);
+
+    return TRUE;
+}
+
+/**
+ * @brief Limit the number of callstack frames to the frames in the received packet
+ *
+ * @param FrameCount Number of frames reported by the debuggee
+ * @param LengthReceived Length of the received packet
+ *
+ * @return UINT32
+ */
+static UINT32
+KdGetReceivedFrameCount(UINT32 FrameCount, UINT32 LengthReceived)
+{
+    const UINT32 HeadersSize = sizeof(DEBUGGER_REMOTE_PACKET) + sizeof(DEBUGGER_CALLSTACK_REQUEST);
+    UINT32       ReceivedFrames;
+
+    if (LengthReceived <= HeadersSize)
+    {
+        return 0;
+    }
+
+    ReceivedFrames = (LengthReceived - HeadersSize) / sizeof(DEBUGGER_SINGLE_CALLSTACK_FRAME);
+
+    return FrameCount < ReceivedFrames ? FrameCount : ReceivedFrames;
+}
+
+/**
  * @brief Check if the remote debuggee needs to pause the system
  * and also process the debuggee's messages
  *
@@ -143,6 +194,15 @@ StartAgain:
 
     if (TheActualPacket->Indicator == INDICATOR_OF_HYPERDBG_PACKET)
     {
+        //
+        // Check that the header is received completely
+        //
+        if (LengthReceived < sizeof(DEBUGGER_REMOTE_PACKET))
+        {
+            ShowMessages("\nerr, incomplete packet received from the debuggee\n");
+            goto StartAgain;
+        }
+
         //
         // Check checksum
         //
@@ -660,10 +720,10 @@ StartAgain:
             if (CallstackPacket->KernelStatus == DEBUGGER_OPERATION_WAS_SUCCESSFUL)
             {
                 //
-                // Show the callstack
+                // Show the callstack (only the frames that are really received)
                 //
                 CallstackShowFrames(CallstackFramePacket,
-                                    CallstackPacket->FrameCount,
+                                    KdGetReceivedFrameCount(CallstackPacket->FrameCount, LengthReceived),
                                     CallstackPacket->DisplayMethod,
                                     CallstackPacket->Is32Bit);
             }
@@ -881,7 +941,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, ReadRegisterPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, ReadRegisterPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of reading registers
@@ -902,7 +965,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, WriteRegisterPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, WriteRegisterPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of writing register
@@ -923,7 +989,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, ApicRequestPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, ApicRequestPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of performing actions into APIC
@@ -944,7 +1013,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, IdtEntryRequestPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, IdtEntryRequestPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of querying IDT entries
@@ -965,7 +1037,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, ReadMemoryPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, ReadMemoryPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of reading memory
@@ -986,7 +1061,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, EditMemoryPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, EditMemoryPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of editing memory
@@ -1072,7 +1150,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, SmiOperationPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, SmiOperationPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of SMI operation
@@ -1093,7 +1174,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, HyperTraceLbrdumpPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, HyperTraceLbrdumpPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of HyperTrace LBR dump
@@ -1114,7 +1198,10 @@ StartAgain:
             //
             // Copy the memory buffer for the caller
             //
-            memcpy(CallerAddress, HyperTracePtOperationPacket, CallerSize);
+            if (!KdCopyResponseToCaller(CallerAddress, HyperTracePtOperationPacket, CallerSize))
+            {
+                break;
+            }
 
             //
             // Signal the event relating to receiving result of HyperTrace PT operation
