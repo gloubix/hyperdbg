@@ -1252,6 +1252,13 @@ SymbolBuildAndUpdateSymbolTable(PMODULE_SYMBOL_DETAIL SymbolDetail)
     memcpy(&g_SymbolTable[g_SymbolTableCurrentIndex], SymbolDetail, sizeof(MODULE_SYMBOL_DETAIL));
 
     //
+    // The strings come from the debuggee, make sure that they are null-terminated
+    //
+    g_SymbolTable[g_SymbolTableCurrentIndex].FilePath[MAX_PATH - 1]                                = '\0';
+    g_SymbolTable[g_SymbolTableCurrentIndex].ModuleSymbolPath[MAX_PATH - 1]                        = '\0';
+    g_SymbolTable[g_SymbolTableCurrentIndex].ModuleSymbolGuidAndAge[MAXIMUM_GUID_AND_AGE_SIZE - 1] = '\0';
+
+    //
     // Add to index for future symbols
     //
     g_SymbolTableCurrentIndex++;

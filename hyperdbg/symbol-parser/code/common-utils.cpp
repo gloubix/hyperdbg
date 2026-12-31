@@ -26,6 +26,33 @@ IsFileExists(const std::string & FileName)
 }
 
 /**
+ * @brief check if a path is a network (UNC) or a device path
+ *
+ * @param Path path of file
+ * @return BOOLEAN shows whether the path starts with two separators
+ */
+BOOLEAN
+IsNetworkOrDevicePath(const std::string & Path)
+{
+    return Path.size() >= 2 &&
+           (Path[0] == '\\' || Path[0] == '/') &&
+           (Path[1] == '\\' || Path[1] == '/');
+}
+
+/**
+ * @brief check if a string is a single file or directory name
+ *
+ * @param Name the name to check
+ * @return BOOLEAN shows whether the name stays in its parent directory
+ */
+BOOLEAN
+IsSinglePathComponent(const std::string & Name)
+{
+    return !Name.empty() && Name != "." && Name != ".." &&
+           Name.find_first_of("\\/:") == std::string::npos;
+}
+
+/**
  * @brief check if a path exist or not
  * @param DirPath path of dir
  * @return BOOLEAN shows whether the file exist or not
