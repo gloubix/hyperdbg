@@ -646,6 +646,15 @@ SymLoadFileSymbol(UINT64 BaseAddress, const char * PdbFileName, const char * Cus
     }
 
     //
+    // The path is stored in a fixed-size buffer
+    //
+    if (strlen(PdbFileName) >= sizeof(ModuleDetails->PdbFilePath))
+    {
+        ShowMessages("err, the path of the symbol file is too long\n");
+        return -1;
+    }
+
+    //
     // Determine the base address and the file size
     //
     if (!SymGetFileParams(PdbFileName, FileSize))
@@ -1974,6 +1983,23 @@ SymbolInitLoad(PVOID        BufferToStoreDetails,
             //
             // Ignore the module
             //
+            continue;
+        }
+
+        //
+        // The details might come from a remote debuggee, so do not open network
+        // paths and do not leave the symbol directory
+        //
+        if (BufferToStoreDetailsConverted[i].IsLocalSymbolPath
+                ? IsNetworkOrDevicePath(BufferToStoreDetailsConverted[i].ModuleSymbolPath)
+                : (!IsSinglePathComponent(BufferToStoreDetailsConverted[i].ModuleSymbolPath) ||
+                   !IsSinglePathComponent(BufferToStoreDetailsConverted[i].ModuleSymbolGuidAndAge)))
+        {
+            if (!IsSilentLoad)
+            {
+                ShowMessages("ignoring symbol with an unsafe path '%s'\n", BufferToStoreDetailsConverted[i].ModuleSymbolPath);
+            }
+
             continue;
         }
 

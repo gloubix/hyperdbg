@@ -20,6 +20,12 @@ BOOLEAN
 IsFileExists(const std::string & FileName);
 
 BOOLEAN
+IsNetworkOrDevicePath(const std::string & Path);
+
+BOOLEAN
+IsSinglePathComponent(const std::string & Name);
+
+BOOLEAN
 IsDirExists(const std::string & DirPath);
 
 BOOLEAN
